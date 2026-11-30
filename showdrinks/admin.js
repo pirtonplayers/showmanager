@@ -2632,7 +2632,7 @@ function fmtDateTime(ts) {
 // Whether Members & Totals shows everyone or just members who currently owe money — the "Show
 // all" switch in its header.
 let _tabShowAllMembers = false;
-// Members marked paid since the page loaded (or the switch was last changed) — their card stays in
+// Members marked paid (or with an order deleted) since the page loaded (or the switch was last changed) — their card stays in
 // the list showing "Settled" instead of vanishing the moment the balance hits zero.
 const _tabJustPaidMemberIds = new Set();
 
@@ -2663,7 +2663,10 @@ function renderTabMembersList() {
           ${(o.items || []).map(i => `×${i.quantity} ${escHtml(i.name)}`).join(', ')}
           <span style="color:var(--text-muted)">${o.paid ? '· paid' : '· unpaid'}</span>
         </div>
-        <div style="font-weight:700">${fmtCurrency(o.totalAmount || 0)}</div>
+        <div style="display:flex;align-items:center;gap:10px">
+          <span style="font-weight:700">${fmtCurrency(o.totalAmount || 0)}</span>
+          ${!o.paid && !_tabsOnlyMode ? `<button class="btn btn-danger btn-sm" title="Delete this order" aria-label="Delete this order" onclick="event.stopPropagation(); deleteTabOrder('${o.id}')">✕</button>` : ''}
+        </div>
       </div>`).join('') || '<p style="font-size:13px;color:var(--text-muted);padding:8px 0">No drinks recorded yet.</p>'
       : '';
 
@@ -2690,6 +2693,7 @@ function renderTabMembersList() {
         <div class="item-actions" onclick="event.stopPropagation()">
           <button class="btn btn-secondary btn-sm" onclick="toggleTabMemberOrders('${m.id}')">${expanded ? 'Hide' : 'View'} Orders</button>
           ${unpaid > 0 && !_tabsOnlyMode ? `<button class="btn btn-primary btn-sm" onclick="markMemberPaid('${m.id}')">Mark Paid</button>` : ''}
+          ${unpaid <= 0 && total > 0 && !_tabsOnlyMode ? `<button class="btn btn-danger btn-sm" onclick="undoMemberPaid('${m.id}')">Undo Paid</button>` : ''}
         </div>
         ${ordersHtml}
       </div>`;
@@ -2748,6 +2752,44 @@ window.markMemberPaid = async function(id) {
     }));
     await batch.commit();
     toast('Marked as paid', 'success');
+  } catch(e) {
+    toast('Failed: ' + e.message, 'error');
+  }
+};
+
+// Reverses only the most recent Mark Paid: its orders were written in one batch, so they share one
+// paidAt. Earlier payments stay paid. A null paidAt is a server timestamp still pending, i.e. newest.
+window.undoMemberPaid = async function(id) {
+  const paidOrders = _tabOrders.filter(o => o.memberId === id && o.paid);
+  if (!paidOrders.length) return;
+  const paidTime = o => o.paidAt === null ? Infinity : (o.paidAt?.toMillis() ?? 0);
+  const latest = Math.max(...paidOrders.map(paidTime));
+  const lastPayment = paidOrders.filter(o => paidTime(o) === latest);
+  const member = _tabMembers.find(m => m.id === id);
+  const total = fmtCurrency(lastPayment.reduce((s, o) => s + (o.totalAmount || 0), 0));
+  if (!confirm(`Undo the last payment of ${total} for ${member?.name || 'this member'}? It will show as owing again.`)) return;
+  try {
+    const batch = db.batch();
+    lastPayment.forEach(o => batch.update(db.collection('showdrinks_tabOrders').doc(o.id), {
+      paid: false, paidAt: firebase.firestore.FieldValue.delete(),
+    }));
+    await batch.commit();
+    toast('Payment undone', 'info');
+  } catch(e) {
+    toast('Failed: ' + e.message, 'error');
+  }
+};
+
+window.deleteTabOrder = async function(orderId) {
+  const order = _tabOrders.find(o => o.id === orderId);
+  if (!order || order.paid) return;
+  const drinks = (order.items || []).map(i => `×${i.quantity} ${i.name}`).join(', ');
+  if (!confirm(`Delete this order (${drinks}, ${fmtCurrency(order.totalAmount || 0)}) from ${order.memberName || 'this member'}'s tab? This cannot be undone.`)) return;
+  // Keeps the card listed if this was their only unpaid order.
+  _tabJustPaidMemberIds.add(order.memberId);
+  try {
+    await db.collection('showdrinks_tabOrders').doc(orderId).delete();
+    toast('Order deleted', 'info');
   } catch(e) {
     toast('Failed: ' + e.message, 'error');
   }
