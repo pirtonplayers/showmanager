@@ -2732,6 +2732,9 @@ window.toggleTabMemberOrders = function(id) {
 window.markMemberPaid = async function(id) {
   const unpaidOrders = _tabOrders.filter(o => o.memberId === id && !o.paid);
   if (!unpaidOrders.length) return;
+  const member = _tabMembers.find(m => m.id === id);
+  const total = fmtCurrency(unpaidOrders.reduce((s, o) => s + (o.totalAmount || 0), 0));
+  if (!confirm(`Mark ${member?.name || 'this member'}'s tab (${total}) as paid?`)) return;
   try {
     const batch = db.batch();
     unpaidOrders.forEach(o => batch.update(db.collection('showdrinks_tabOrders').doc(o.id), {
