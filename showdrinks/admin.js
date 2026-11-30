@@ -2632,6 +2632,9 @@ function fmtDateTime(ts) {
 // Whether Members & Totals shows everyone or just members who currently owe money — the "Show
 // all" switch in its header.
 let _tabShowAllMembers = false;
+// Members marked paid since the page loaded (or the switch was last changed) — their card stays in
+// the list showing "Settled" instead of vanishing the moment the balance hits zero.
+const _tabJustPaidMemberIds = new Set();
 
 function renderTabMembersList() {
   const el = document.getElementById('tabMembersList');
@@ -2642,7 +2645,7 @@ function renderTabMembersList() {
     const total  = orders.reduce((s, o) => s + (o.totalAmount || 0), 0);
     const unpaid = orders.filter(o => !o.paid).reduce((s, o) => s + (o.totalAmount || 0), 0);
     return { m, orders, total, unpaid };
-  }).filter(r => _tabShowAllMembers || r.unpaid > 0);
+  }).filter(r => _tabShowAllMembers || r.unpaid > 0 || _tabJustPaidMemberIds.has(r.m.id));
 
   if (!rows.length) {
     el.innerHTML = `<p style="color:var(--text-muted);font-size:14px">${_tabShowAllMembers ? 'No tab members yet.' : 'Nobody currently owes anything.'}</p>`;
@@ -2678,8 +2681,8 @@ function renderTabMembersList() {
             <summary title="More actions">⋯</summary>
             <div class="row-menu-list">
               <button class="btn btn-secondary btn-sm" onclick="openEditTabMemberModal('${m.id}')">✏ Edit</button>
-              ${m.email ? `<button class="btn btn-secondary btn-sm" onclick="sendMemberEmail('${m.id}')">✉ Email</button>` : ''}
-              <button class="btn btn-danger btn-sm" onclick="deleteTabMember('${m.id}')">🗑 Delete</button>
+              ${m.email && !_tabsOnlyMode ? `<button class="btn btn-secondary btn-sm" onclick="sendMemberEmail('${m.id}')">✉ Email</button>` : ''}
+              ${_tabsOnlyMode ? '' : `<button class="btn btn-danger btn-sm" onclick="deleteTabMember('${m.id}')">🗑 Delete</button>`}
             </div>
           </details>
         </div>
@@ -2695,6 +2698,7 @@ function renderTabMembersList() {
 
 document.getElementById('tabShowAllMembersToggle').addEventListener('change', (e) => {
   _tabShowAllMembers = e.target.checked;
+  _tabJustPaidMemberIds.clear();
   renderTabMembersList();
 });
 
@@ -2735,6 +2739,8 @@ window.markMemberPaid = async function(id) {
   const member = _tabMembers.find(m => m.id === id);
   const total = fmtCurrency(unpaidOrders.reduce((s, o) => s + (o.totalAmount || 0), 0));
   if (!confirm(`Mark ${member?.name || 'this member'}'s tab (${total}) as paid?`)) return;
+  // Added before the commit: the orders snapshot re-renders as soon as the batch is written locally.
+  _tabJustPaidMemberIds.add(id);
   try {
     const batch = db.batch();
     unpaidOrders.forEach(o => batch.update(db.collection('showdrinks_tabOrders').doc(o.id), {

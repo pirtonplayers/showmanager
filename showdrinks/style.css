@@ -204,6 +204,7 @@ input, textarea, select, [contenteditable] {
    See _tabsOnlyMode in admin.js. */
 body.tabs-only-mode .suite-current-section .tab-btn { display: none; }
 body.tabs-only-mode .suite-current-section .tab-btn[data-tab="tabmembers"] { display: block; }
+body.tabs-only-mode #tabEmailAllOwingBtn { display: none; }
 
 /* ── Auth gate — covers the page until the first onAuthStateChanged fires, so neither the
    login screen nor the signed-in app ever flashes on a page that's actually already signed in
