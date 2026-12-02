@@ -2742,6 +2742,11 @@ function renderTabMembersList() {
           ${unpaid <= 0 && total > 0 && !_tabsOnlyMode ? `<button class="btn btn-danger btn-sm" onclick="undoMemberPaid('${m.id}')">Undo Paid</button>` : ''}
         </div>
         ${ordersHtml}
+        ${expanded && _tabsOnlyMode && total > 0 ? `<div onclick="event.stopPropagation()">
+          ${unpaid > 0
+            ? `<button class="btn btn-primary btn-sm" onclick="markMemberPaid('${m.id}')">Mark as paid</button>`
+            : `<button class="btn btn-danger btn-sm" onclick="undoMemberPaid('${m.id}')">Mark as unpaid</button>`}
+        </div>` : ''}
       </div>`;
   }).join('');
 }
