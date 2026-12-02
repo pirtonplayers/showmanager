@@ -1,11 +1,11 @@
-const CACHE = 'showdrinks-1.1.221';
+const CACHE = 'showdrinks-1.1.222';
 const STATIC = [
   './',
   './index.html',
-  './style.css?v=1.1.221',
-  './order.js?v=1.1.221',
-  '../shared/version.js?v=1.1.221',
-  './manifest.json?v=1.1.221',
+  './style.css?v=1.1.222',
+  './order.js?v=1.1.222',
+  '../shared/version.js?v=1.1.222',
+  './manifest.json?v=1.1.222',
 ];
 
 self.addEventListener('install', e => {

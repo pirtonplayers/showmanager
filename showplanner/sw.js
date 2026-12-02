@@ -1,17 +1,17 @@
-const CACHE = 'showplanner-1.1.221';
+const CACHE = 'showplanner-1.1.222';
 const STATIC = [
   './',
   './index.html',
-  './style.css?v=1.1.221',
-  './budget.js?v=1.1.221',
-  '../shared/firebase-config.js?v=1.1.221',
-  '../shared/auth.js?v=1.1.221',
-  '../shared/suite-nav.js?v=1.1.221',
-  '../shared/embed.js?v=1.1.221',
-  '../shared/version.js?v=1.1.221',
-  './manifest.json?v=1.1.221',
-  './icons/icon-192.png?v=1.1.221',
-  './icons/icon-512.png?v=1.1.221',
+  './style.css?v=1.1.222',
+  './budget.js?v=1.1.222',
+  '../shared/firebase-config.js?v=1.1.222',
+  '../shared/auth.js?v=1.1.222',
+  '../shared/suite-nav.js?v=1.1.222',
+  '../shared/embed.js?v=1.1.222',
+  '../shared/version.js?v=1.1.222',
+  './manifest.json?v=1.1.222',
+  './icons/icon-192.png?v=1.1.222',
+  './icons/icon-512.png?v=1.1.222',
 ];
 
 self.addEventListener('install', e => {
