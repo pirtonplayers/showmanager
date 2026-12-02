@@ -2022,17 +2022,62 @@ async function loadTabMembers() {
 function renderTabMemberSelect() {
   const sel = document.getElementById('tabMemberSelect');
   sel.innerHTML = '<option value="">— choose a member —</option>' +
-    '<option value="__add__">+ Add a member…</option>' +
-    _tabMembers.map(m => `<option value="${m.id}">${escHtml(m.name)}</option>`).join('');
+    _tabMembers.filter(m => m.inTabs).map(m => `<option value="${m.id}">${escHtml(m.name)}</option>`).join('');
   sel.value = _tabSelectedMemberId || '';
+  renderTabIncludeList();
 }
 
-window.selectTabMember = function(id) {
-  if (id === '__add__') {
-    document.getElementById('tabMemberSelect').value = _tabSelectedMemberId || '';
-    openAddTabMemberModal();
-    return;
+// Bar Tabs' "Members" dropdown — every member with a tick for whether they're included in Bar
+// Tabs (showdrinks_tabMembers.inTabs). Only ticked members appear in the POS member picker.
+function renderTabIncludeList() {
+  const el = document.getElementById('tabIncludeList');
+  el.innerHTML = _tabMembers.length
+    ? _tabMembers.map(m => `
+      <label class="tab-include-row">
+        <input type="checkbox" ${m.inTabs ? 'checked' : ''} onchange="setTabMemberIncluded('${m.id}', this.checked)">
+        <span>${escHtml(m.name)}</span>
+      </label>`).join('')
+    : '<div class="tab-include-hint">No members yet.</div>';
+}
+
+window.setTabMemberIncluded = async function(id, included) {
+  const member = _tabMembers.find(m => m.id === id);
+  if (!member) return;
+  const previous = !!member.inTabs;
+  // Applied locally first so the tick and the picker respond straight away; rolled back on failure.
+  const apply = value => {
+    member.inTabs = value;
+    if (!value && _tabSelectedMemberId === id) selectTabMember(null);
+    const list = document.getElementById('tabIncludeList');
+    const scroll = list.scrollTop;
+    renderTabMemberSelect();
+    list.scrollTop = scroll;
+  };
+  apply(included);
+  try {
+    await db.collection('showdrinks_tabMembers').doc(id).update({ inTabs: included });
+  } catch(e) {
+    apply(previous);
+    toast('Failed: ' + e.message, 'error');
   }
+};
+
+window.toggleTabIncludeMenu = function(e) {
+  e.stopPropagation();
+  document.getElementById('tabsMenuDropdown').classList.remove('open');
+  document.getElementById('tabIncludeDropdown').classList.toggle('open');
+};
+
+window.closeTabIncludeMenu = function() {
+  document.getElementById('tabIncludeDropdown').classList.remove('open');
+};
+
+document.addEventListener('click', () => closeTabIncludeMenu());
+
+window.selectTabMember = function(id) {
+  // Members not included in Bar Tabs (e.g. tapping their row under Members & Totals) can't be
+  // selected for ordering.
+  if (id && !_tabMembers.find(m => m.id === id)?.inTabs) return;
   _tabSelectedMemberId = id || null;
   _tabStack = [tabPosStartGrid()]; _tabBasket = {}; _tabSelectedKey = null; _tabSelectedCategory = null;
   document.getElementById('tabMemberSelect').value = id || '';
@@ -2045,8 +2090,7 @@ window.selectTabMember = function(id) {
   renderTabMembersList();
 };
 
-// Shared by the "Add Member" form (Members & Totals) and the "+ Add a member…" modal opened
-// from the Show Tabs member picker — checks for a duplicate name first (case-insensitive) and
+// Used by the "Add Member" modal (Bar Tabs' "Members" dropdown) — checks for a duplicate name first (case-insensitive) and
 // just selects the existing member instead of creating a second one, otherwise creates the
 // member, refreshes the dropdown/list, and selects the new member. Returns true once the caller
 // can safely clear its inputs / close its modal.
@@ -2145,6 +2189,7 @@ async function addOrSelectTabMember(rawName, rawEmail) {
 
   const dupe = _tabMembers.find(m => m.name.toLowerCase() === nameLower);
   if (dupe) {
+    await setTabMemberIncluded(dupe.id, true);
     selectTabMember(dupe.id);
     toast(`"${dupe.name}" already exists — selected instead`, 'info');
     return true;
@@ -2154,6 +2199,7 @@ async function addOrSelectTabMember(rawName, rawEmail) {
   if (similar.length) {
     const chosen = await askNameMatch(name, similar);
     if (chosen) {
+      await setTabMemberIncluded(chosen.id, true);
       selectTabMember(chosen.id);
       toast(`Using existing member "${chosen.name}"`, 'info');
       return true;
@@ -2162,9 +2208,9 @@ async function addOrSelectTabMember(rawName, rawEmail) {
   }
 
   const ref = await db.collection('showdrinks_tabMembers').add({
-    name, email, createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+    name, email, inTabs: true, createdAt: firebase.firestore.FieldValue.serverTimestamp(),
   });
-  _tabMembers.push({ id: ref.id, name, email });
+  _tabMembers.push({ id: ref.id, name, email, inTabs: true });
   _tabMembers.sort((a, b) => a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1);
   renderTabMemberSelect();
   selectTabMember(ref.id);
@@ -2173,8 +2219,8 @@ async function addOrSelectTabMember(rawName, rawEmail) {
 }
 
 // ── Add/Edit member modal — one modal, two modes ────────────────────────────
-// Opened from: Bar Tabs' "+ Add Member" button, a row's "✏ Edit", or the Bar Tabs POS
-// member picker's "+ Add a member…" option. _editingTabMemberId null = adding, set = editing.
+// Opened from: "+ Add Member" in Bar Tabs' "Members" dropdown, or a row's "✏ Edit".
+// _editingTabMemberId null = adding, set = editing.
 
 let _editingTabMemberId = null;
 
@@ -2886,6 +2932,7 @@ window.emailAllOwingMembers = async function() {
 
 window.toggleTabsMenu = function(e) {
   e.stopPropagation();
+  closeTabIncludeMenu();
   document.getElementById('tabsMenuDropdown').classList.toggle('open');
 };
 

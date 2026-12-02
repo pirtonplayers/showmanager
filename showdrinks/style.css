@@ -472,6 +472,10 @@ body.tabs-only-mode #tabEmailAllOwingBtn { display: none; }
   transition: opacity .16s ease, transform .16s ease;
 }
 .dropdown-menu .btn { width:100%; justify-content:flex-start; }
+.tab-include-hint { font-size:12px; color:var(--text-muted); padding:4px 6px; }
+.tab-include-list { max-height:min(360px, 55vh); overflow-y:auto; }
+.tab-include-row { display:flex; align-items:center; gap:8px; margin:0; padding:7px 6px; font-size:14px; font-weight:400; cursor:pointer; }
+.tab-include-row:has(input:checked) { font-weight:600; background:var(--primary-light); border-radius:6px; }
 
 /* Full-viewport tap target while the main nav menu is open — on a phone the menu can run taller
    than the screen (nothing below it left exposed to tap), so this guarantees there's always an

@@ -1,18 +1,18 @@
-const CACHE = 'portal-1.1.218';
+const CACHE = 'portal-1.1.219';
 const STATIC = [
   './',
   './index.html',
-  './style.css?v=1.1.218',
-  './portal.js?v=1.1.218',
-  './shared/firebase-config.js?v=1.1.218',
-  './shared/auth.js?v=1.1.218',
-  './shared/suite-nav.js?v=1.1.218',
-  './shared/load-script.js?v=1.1.218',
-  './shared/a2hs.js?v=1.1.218',
-  './shared/version.js?v=1.1.218',
-  './manifest.json?v=1.1.218',
-  './icons/icon-192.png?v=1.1.218',
-  './icons/icon-512.png?v=1.1.218',
+  './style.css?v=1.1.219',
+  './portal.js?v=1.1.219',
+  './shared/firebase-config.js?v=1.1.219',
+  './shared/auth.js?v=1.1.219',
+  './shared/suite-nav.js?v=1.1.219',
+  './shared/load-script.js?v=1.1.219',
+  './shared/a2hs.js?v=1.1.219',
+  './shared/version.js?v=1.1.219',
+  './manifest.json?v=1.1.219',
+  './icons/icon-192.png?v=1.1.219',
+  './icons/icon-512.png?v=1.1.219',
 ];
 
 self.addEventListener('install', e => {
