@@ -2162,6 +2162,7 @@ window.editTabOrder = function(orderId) {
   activateAdminTab('tabs');
   window.scrollTo(0, 0);
   loadShowTabs();
+  openTabBasketReview();
 };
 
 window.selectTabMember = function(id, allowExcluded) {
