@@ -2142,10 +2142,34 @@ window.closeTabIncludeMenu = function() {
 
 document.addEventListener('click', () => closeTabIncludeMenu());
 
-window.selectTabMember = function(id) {
+// The unpaid order loaded into the basket for editing (null when building a new order). Committing
+// then replaces that order instead of adding another. Selecting or clearing a member ends the edit.
+let _tabEditingOrderId = null;
+
+window.editTabOrder = function(orderId) {
+  const order = _tabOrders.find(o => o.id === orderId);
+  if (!order || order.paid) return;
+  if (!_tabEditingOrderId && Object.keys(_tabBasket).length &&
+      !confirm('Discard the order you are currently building and edit this one?')) return;
+  // allowExcluded: an order can be edited even if its member has since been unticked.
+  selectTabMember(order.memberId, true);
+  if (_tabSelectedMemberId !== order.memberId) return;
+  _tabEditingOrderId = orderId;
+  // Keeps the prices the order was originally charged at.
+  (order.items || []).forEach(i => {
+    _tabBasket[i.name] = { name: i.name, price: i.price, qty: i.quantity };
+  });
+  activateAdminTab('tabs');
+  window.scrollTo(0, 0);
+  loadShowTabs();
+};
+
+window.selectTabMember = function(id, allowExcluded) {
   // Members not included in Bar Tabs (e.g. tapping their row under Members & Totals) can't be
   // selected for ordering.
-  if (id && !_tabMembers.find(m => m.id === id)?.inTabs) return;
+  const target = _tabMembers.find(m => m.id === id);
+  if (id && !(target && (target.inTabs || allowExcluded))) return;
+  _tabEditingOrderId = null;
   _tabSelectedMemberId = id || null;
   _tabStack = [tabPosStartGrid()]; _tabBasket = {}; _tabSelectedKey = null; _tabSelectedCategory = null;
   showSelectedTabMemberName();
@@ -2595,7 +2619,7 @@ function renderTabBasket() {
       <span class="tab-basket-icon">${ICON_TROLLEY}</span>
       <span class="tab-basket-total">${fmtCurrency(total)}</span>
     </span>
-    <span class="tab-basket-caption">Tap to review &amp; add to tab</span>`;
+    <span class="tab-basket-caption">${_tabEditingOrderId ? 'Editing order — tap to review &amp; update tab' : 'Tap to review &amp; add to tab'}</span>`;
 }
 
 window.handleTabPosBtn = function(idx, isLongPress) {
@@ -2648,19 +2672,38 @@ async function commitTabOrder() {
   const totalAmount = items.reduce((s, i) => s + i.price * i.quantity, 0);
   if (!_tabSelectedMemberId || !items.length || totalAmount <= 0) return;
   const member = _tabMembers.find(m => m.id === _tabSelectedMemberId);
+  const editingId = _tabEditingOrderId;
+  if (editingId) {
+    // It may have been paid or deleted (e.g. on another device) since editing started.
+    const original = _tabOrders.find(o => o.id === editingId);
+    if (!original || original.paid) {
+      toast('That order has since been paid or deleted — not updated', 'error');
+      closeTabBasketReview();
+      selectTabMember(null);
+      return;
+    }
+  }
   try {
-    await db.collection('showdrinks_tabOrders').add({
-      memberId: _tabSelectedMemberId,
-      memberName: member?.name || '',
-      items, totalAmount, paid: false,
-      createdAt: firebase.firestore.FieldValue.serverTimestamp(),
-    });
+    if (editingId) {
+      await db.collection('showdrinks_tabOrders').doc(editingId).update({
+        items, totalAmount, updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+      });
+    } else {
+      await db.collection('showdrinks_tabOrders').add({
+        memberId: _tabSelectedMemberId,
+        memberName: member?.name || '',
+        items, totalAmount, paid: false,
+        createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+      });
+    }
     _tabBasket = {}; _tabSelectedKey = null; _tabStack = [tabPosStartGrid()];
     renderTabOrderEntry(); renderTabBasket();
     closeTabBasketReview();
     // A lightweight auto-dismissing pill rather than a modal needing an "OK" tap — this is a
     // fast-paced POS screen, not somewhere worth stopping to confirm.
-    toast(`Added ${fmtCurrency(totalAmount)} to ${member?.name || 'member'}'s tab`);
+    toast(editingId
+      ? `Updated ${member?.name || 'member'}'s order to ${fmtCurrency(totalAmount)}`
+      : `Added ${fmtCurrency(totalAmount)} to ${member?.name || 'member'}'s tab`);
     selectTabMember(null); // back to a clean dropdown for the next customer
   } catch(e) {
     toast('Failed: ' + e.message, 'error');
@@ -2691,6 +2734,7 @@ function renderTabBasketReviewItems() {
   const total = items.reduce((s, [, i]) => s + i.price * i.qty, 0);
   document.getElementById('tabBasketReviewTotal').textContent = fmtCurrency(total);
   // Disabled rather than tappable-then-errored — no member selected, or nothing to charge.
+  document.getElementById('tabCommitBtn').textContent = _tabEditingOrderId ? 'Update Show Tab' : 'Add to Show Tab';
   document.getElementById('tabCommitBtn').disabled = !_tabSelectedMemberId || total <= 0;
 }
 
@@ -2779,6 +2823,7 @@ function renderTabMembersList() {
         </div>
         <div style="display:flex;align-items:center;gap:10px">
           <span style="font-weight:700">${fmtCurrency(o.totalAmount || 0)}</span>
+          ${!o.paid && _tabsOnlyMode ? `<button class="icon-btn" title="Edit this order" aria-label="Edit this order" onclick="event.stopPropagation(); editTabOrder('${o.id}')">${ICON_EDIT}</button>` : ''}
           ${!o.paid && !_tabsOnlyMode ? `<button class="btn btn-danger btn-sm" title="Delete this order" aria-label="Delete this order" onclick="event.stopPropagation(); deleteTabOrder('${o.id}')">✕</button>` : ''}
         </div>
       </div>`).join('') || '<p style="font-size:13px;color:var(--text-muted);padding:8px 0">No drinks recorded yet.</p>'
