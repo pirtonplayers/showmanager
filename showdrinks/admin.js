@@ -2030,14 +2030,20 @@ function renderTabMemberSelect() {
 // Bar Tabs' "Members" dropdown — every member with a tick for whether they're included in Bar
 // Tabs (showdrinks_tabMembers.inTabs). Only ticked members appear in the POS member picker.
 function renderTabIncludeList() {
-  const el = document.getElementById('tabIncludeList');
-  el.innerHTML = _tabMembers.length
+  const html = _tabMembers.length
     ? _tabMembers.map(m => `
       <label class="tab-include-row">
         <input type="checkbox" ${m.inTabs ? 'checked' : ''} onchange="setTabMemberIncluded('${m.id}', this.checked)">
         <span>${escHtml(m.name)}</span>
       </label>`).join('')
     : '<div class="tab-include-hint">No members yet.</div>';
+  // One copy on the POS screen, one on the Bar Tabs members page — keep both in step, without
+  // losing the open list's scroll position.
+  document.querySelectorAll('.tab-include-list').forEach(el => {
+    const scroll = el.scrollTop;
+    el.innerHTML = html;
+    el.scrollTop = scroll;
+  });
 }
 
 window.setTabMemberIncluded = async function(id, included) {
@@ -2048,10 +2054,7 @@ window.setTabMemberIncluded = async function(id, included) {
   const apply = value => {
     member.inTabs = value;
     if (!value && _tabSelectedMemberId === id) selectTabMember(null);
-    const list = document.getElementById('tabIncludeList');
-    const scroll = list.scrollTop;
     renderTabMemberSelect();
-    list.scrollTop = scroll;
   };
   apply(included);
   try {
@@ -2065,11 +2068,14 @@ window.setTabMemberIncluded = async function(id, included) {
 window.toggleTabIncludeMenu = function(e) {
   e.stopPropagation();
   document.getElementById('tabsMenuDropdown').classList.remove('open');
-  document.getElementById('tabIncludeDropdown').classList.toggle('open');
+  const menu = e.currentTarget.nextElementSibling;
+  const open = !menu.classList.contains('open');
+  closeTabIncludeMenu();
+  menu.classList.toggle('open', open);
 };
 
 window.closeTabIncludeMenu = function() {
-  document.getElementById('tabIncludeDropdown').classList.remove('open');
+  document.querySelectorAll('.tab-include-dropdown').forEach(d => d.classList.remove('open'));
 };
 
 document.addEventListener('click', () => closeTabIncludeMenu());

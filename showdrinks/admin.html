@@ -4,10 +4,10 @@
   <meta charset="UTF-8">
   <!-- Runs before anything else paints — see shared/embed.js — so this page's own header/
        sidebar never flash into view when it's loaded inside the showmanager shell's iframe. -->
-  <script src="../shared/embed.js?v=1.1.220"></script>
+  <script src="../shared/embed.js?v=1.1.221"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>ShowDrinks Admin</title>
-  <link rel="stylesheet" href="style.css?v=1.1.220">
+  <link rel="stylesheet" href="style.css?v=1.1.221">
 </head>
 <body>
 
@@ -507,10 +507,20 @@
          same flush-against-the-header treatment as Orders'/Menu Items' sticky headers — so only
          the grid/list itself scrolls underneath. -->
     <div class="tab-pos-sticky-header">
-      <div class="form-group" style="max-width:320px;margin-bottom:12px">
-        <select id="tabMemberSelect" class="form-control" onchange="selectTabMember(this.value)">
-          <option value="">— choose a member —</option>
-        </select>
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px">
+        <div class="form-group" style="flex:1;max-width:320px;margin:0">
+          <select id="tabMemberSelect" class="form-control" onchange="selectTabMember(this.value)">
+            <option value="">— choose a member —</option>
+          </select>
+        </div>
+        <div style="position:relative">
+          <button class="btn btn-secondary btn-sm" onclick="toggleTabIncludeMenu(event)">Members ▾</button>
+          <div class="dropdown-menu tab-include-dropdown" onclick="event.stopPropagation()">
+            <button class="btn btn-primary btn-sm" onclick="closeTabIncludeMenu(); openAddTabMemberModal()">+ Add Member</button>
+            <div class="tab-include-hint">Ticked members are included in Bar Tabs</div>
+            <div class="tab-include-list"></div>
+          </div>
+        </div>
       </div>
 
       <!-- Same place/size as the customer app's own basket (top of the ordering screen) —
@@ -540,10 +550,10 @@
       <h2>Bar Tabs</h2>
       <div style="position:relative">
         <button class="btn btn-primary btn-sm" onclick="toggleTabIncludeMenu(event)">Members ▾</button>
-        <div id="tabIncludeDropdown" class="dropdown-menu" onclick="event.stopPropagation()">
+        <div class="dropdown-menu tab-include-dropdown" onclick="event.stopPropagation()">
           <button class="btn btn-primary btn-sm" onclick="closeTabIncludeMenu(); openAddTabMemberModal()">+ Add Member</button>
           <div class="tab-include-hint">Ticked members are included in Bar Tabs</div>
-          <div id="tabIncludeList" class="tab-include-list"></div>
+          <div class="tab-include-list"></div>
         </div>
       </div>
       <div style="position:relative">
@@ -846,7 +856,7 @@
   </div>
 </div>
 
-<!-- Add/edit tab member modal — adding is opened from Bar Tabs' "Members" dropdown -->
+<!-- Add/edit tab member modal — adding is opened from the "Members" dropdown -->
 <!-- Stock Take → Adjust: add (+) or remove (−) stock outside a count; see adjustStock in admin.js. -->
 <div id="stockAdjustModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:200;align-items:center;justify-content:center">
   <div class="card" style="width:100%;max-width:340px;margin:20px">
@@ -1156,11 +1166,11 @@
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-functions-compat.js"></script>
-<script src="../shared/version.js?v=1.1.220"></script>
-<script src="../shared/firebase-config.js?v=1.1.220"></script>
-<script src="../shared/auth.js?v=1.1.220"></script>
-<script src="../shared/suite-nav.js?v=1.1.220"></script>
-<script src="admin.js?v=1.1.220"></script>
+<script src="../shared/version.js?v=1.1.221"></script>
+<script src="../shared/firebase-config.js?v=1.1.221"></script>
+<script src="../shared/auth.js?v=1.1.221"></script>
+<script src="../shared/suite-nav.js?v=1.1.221"></script>
+<script src="admin.js?v=1.1.221"></script>
 <script>
   document.addEventListener('gesturestart', e => e.preventDefault());
   // A pinch is 2+ simultaneous touch points — this is the reliable cross-browser check.
