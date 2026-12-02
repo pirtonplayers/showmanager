@@ -2670,7 +2670,9 @@ async function commitTabOrder() {
   // is selected and the basket total is > 0, so this is just a defensive no-op, not a user-facing case.
   const items = Object.values(_tabBasket).map(i => ({ name: i.name, price: i.price, quantity: i.qty }));
   const totalAmount = items.reduce((s, i) => s + i.price * i.quantity, 0);
-  if (!_tabSelectedMemberId || !items.length || totalAmount <= 0) return;
+  // Saving an edited order with everything removed deletes it.
+  const deleting = !!_tabEditingOrderId && !items.length;
+  if (!_tabSelectedMemberId || (!deleting && (!items.length || totalAmount <= 0))) return;
   const member = _tabMembers.find(m => m.id === _tabSelectedMemberId);
   const editingId = _tabEditingOrderId;
   if (editingId) {
@@ -2683,8 +2685,13 @@ async function commitTabOrder() {
       return;
     }
   }
+  if (deleting && !confirm(`Delete this order from ${member?.name || 'this member'}'s tab? This cannot be undone.`)) return;
   try {
-    if (editingId) {
+    if (deleting) {
+      // Keeps their card listed under Members & Totals if this was their only unpaid order.
+      _tabJustPaidMemberIds.add(_tabSelectedMemberId);
+      await db.collection('showdrinks_tabOrders').doc(editingId).delete();
+    } else if (editingId) {
       await db.collection('showdrinks_tabOrders').doc(editingId).update({
         items, totalAmount, updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
       });
@@ -2701,7 +2708,7 @@ async function commitTabOrder() {
     closeTabBasketReview();
     // A lightweight auto-dismissing pill rather than a modal needing an "OK" tap — this is a
     // fast-paced POS screen, not somewhere worth stopping to confirm.
-    toast(editingId
+    toast(deleting ? `Order deleted from ${member?.name || 'member'}'s tab` : editingId
       ? `Updated ${member?.name || 'member'}'s order to ${fmtCurrency(totalAmount)}`
       : `Added ${fmtCurrency(totalAmount)} to ${member?.name || 'member'}'s tab`);
     selectTabMember(null); // back to a clean dropdown for the next customer
@@ -2734,8 +2741,12 @@ function renderTabBasketReviewItems() {
   const total = items.reduce((s, [, i]) => s + i.price * i.qty, 0);
   document.getElementById('tabBasketReviewTotal').textContent = fmtCurrency(total);
   // Disabled rather than tappable-then-errored — no member selected, or nothing to charge.
-  document.getElementById('tabCommitBtn').textContent = _tabEditingOrderId ? 'Update Show Tab' : 'Add to Show Tab';
-  document.getElementById('tabCommitBtn').disabled = !_tabSelectedMemberId || total <= 0;
+  const deleting = !!_tabEditingOrderId && !items.length;
+  const commitBtn = document.getElementById('tabCommitBtn');
+  commitBtn.textContent = deleting ? 'Delete order' : _tabEditingOrderId ? 'Update Show Tab' : 'Add to Show Tab';
+  commitBtn.classList.toggle('btn-danger', deleting);
+  commitBtn.classList.toggle('btn-primary', !deleting);
+  commitBtn.disabled = !_tabSelectedMemberId || (!deleting && total <= 0);
 }
 
 window.tabIncBasketItem = function(encodedKey) {
