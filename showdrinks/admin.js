@@ -2014,7 +2014,9 @@ function renderTabOrderEntry() {
 
 async function loadTabMembers() {
   const snap = await db.collection('showdrinks_tabMembers').orderBy('name').get();
-  _tabMembers = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  _tabMembers = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+    // Firestore's orderBy is case-sensitive (every capital sorts before any lower case).
+    .sort((a, b) => (a.name || '').localeCompare(b.name || '', undefined, { sensitivity: 'base' }));
   renderTabMemberSelect();
   renderTabMembersList();
 }
