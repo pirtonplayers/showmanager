@@ -2022,12 +2022,72 @@ async function loadTabMembers() {
 }
 
 function renderTabMemberSelect() {
-  const sel = document.getElementById('tabMemberSelect');
-  sel.innerHTML = '<option value="">— choose a member —</option>' +
-    _tabMembers.filter(m => m.inTabs).map(m => `<option value="${m.id}">${escHtml(m.name)}</option>`).join('');
-  sel.value = _tabSelectedMemberId || '';
+  showSelectedTabMemberName();
+  if (document.getElementById('tabMemberResults').style.display !== 'none') renderTabMemberResults();
   renderTabIncludeList();
 }
+
+// "Choose a member" is a type-to-search box: tapping it lists every included member, typing
+// narrows the list to names containing the text.
+function showSelectedTabMemberName() {
+  document.getElementById('tabMemberSearch').value =
+    _tabMembers.find(m => m.id === _tabSelectedMemberId)?.name || '';
+}
+
+function tabMemberMatches(query) {
+  const q = query.trim().toLowerCase();
+  return _tabMembers.filter(m => m.inTabs && m.name.toLowerCase().includes(q));
+}
+
+// query is only passed while typing — opening the box shows everyone, even though it still holds
+// the current member's name.
+function renderTabMemberResults(query = '') {
+  const el = document.getElementById('tabMemberResults');
+  el.innerHTML = tabMemberMatches(query).map(m =>
+    `<button type="button" data-mid="${m.id}">${escHtml(m.name)}</button>`
+  ).join('') || '<div class="tab-include-hint">No matching members.</div>';
+  el.style.display = '';
+}
+
+(function initTabMemberSearch() {
+  const input = document.getElementById('tabMemberSearch');
+  const results = document.getElementById('tabMemberResults');
+  let typed = false;
+
+  function open() {
+    typed = false;
+    input.select();
+    renderTabMemberResults();
+    results.scrollTop = 0;
+  }
+  input.addEventListener('focus', open);
+  input.addEventListener('click', () => { if (results.style.display === 'none') open(); });
+  input.addEventListener('input', () => { typed = true; renderTabMemberResults(input.value); });
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') input.blur();
+    if (e.key !== 'Enter') return;
+    const first = typed && input.value.trim() && tabMemberMatches(input.value)[0];
+    if (first) { typed = false; selectTabMember(first.id); input.blur(); }
+  });
+  // Leaving the box: emptying it clears the selection; half-typed text reverts to whoever is
+  // still selected.
+  input.addEventListener('blur', () => {
+    results.style.display = 'none';
+    if (typed && !input.value.trim()) selectTabMember(null);
+    else showSelectedTabMemberName();
+    typed = false;
+  });
+  // Keeps focus in the input while a result is tapped (or the list's scrollbar is dragged), so
+  // blur doesn't close the list before the click lands.
+  results.addEventListener('mousedown', (e) => e.preventDefault());
+  results.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-mid]');
+    if (!btn) return;
+    typed = false;
+    selectTabMember(btn.dataset.mid);
+    input.blur();
+  });
+})();
 
 // Bar Tabs' "Members" dropdown — every member with a tick for whether they're included in Bar
 // Tabs (showdrinks_tabMembers.inTabs). Only ticked members appear in the POS member picker.
@@ -2088,7 +2148,7 @@ window.selectTabMember = function(id) {
   if (id && !_tabMembers.find(m => m.id === id)?.inTabs) return;
   _tabSelectedMemberId = id || null;
   _tabStack = [tabPosStartGrid()]; _tabBasket = {}; _tabSelectedKey = null; _tabSelectedCategory = null;
-  document.getElementById('tabMemberSelect').value = id || '';
+  showSelectedTabMemberName();
 
   const posArea = document.getElementById('tabPosArea');
   const member = _tabMembers.find(m => m.id === _tabSelectedMemberId);

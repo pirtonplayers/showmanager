@@ -474,6 +474,10 @@ body.tabs-only-mode #tabMembersPageInclude { display: none !important; }
   transition: opacity .16s ease, transform .16s ease;
 }
 .dropdown-menu .btn { width:100%; justify-content:flex-start; }
+.member-search { position:relative; }
+.member-search-results { position:absolute; left:0; right:0; top:calc(100% + 4px); z-index:50; max-height:min(320px, 45vh); overflow-y:auto; background:var(--surface); border:1px solid var(--border); border-radius:10px; box-shadow:var(--shadow-md); padding:6px; }
+.member-search-results button { display:block; width:100%; text-align:left; padding:10px 8px; font:inherit; color:var(--text); background:none; border:0; border-radius:6px; cursor:pointer; }
+.member-search-results button:hover { background:var(--primary-light); }
 .tab-include-hint { font-size:12px; color:var(--text-muted); padding:4px 6px; }
 .tab-include-list { max-height:min(360px, 55vh); overflow-y:auto; }
 .tab-include-row { display:flex; align-items:center; gap:8px; margin:0; padding:7px 6px; font-size:14px; font-weight:400; cursor:pointer; }

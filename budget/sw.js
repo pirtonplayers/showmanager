@@ -1,17 +1,17 @@
-const CACHE = 'budget-1.1.223';
+const CACHE = 'budget-1.1.224';
 const STATIC = [
   './',
   './index.html',
-  './style.css?v=1.1.223',
-  './budget.js?v=1.1.223',
-  '../shared/firebase-config.js?v=1.1.223',
-  '../shared/auth.js?v=1.1.223',
-  '../shared/suite-nav.js?v=1.1.223',
-  '../shared/embed.js?v=1.1.223',
-  '../shared/version.js?v=1.1.223',
-  './manifest.json?v=1.1.223',
-  './icons/icon-192.png?v=1.1.223',
-  './icons/icon-512.png?v=1.1.223',
+  './style.css?v=1.1.224',
+  './budget.js?v=1.1.224',
+  '../shared/firebase-config.js?v=1.1.224',
+  '../shared/auth.js?v=1.1.224',
+  '../shared/suite-nav.js?v=1.1.224',
+  '../shared/embed.js?v=1.1.224',
+  '../shared/version.js?v=1.1.224',
+  './manifest.json?v=1.1.224',
+  './icons/icon-192.png?v=1.1.224',
+  './icons/icon-512.png?v=1.1.224',
 ];
 
 self.addEventListener('install', e => {
