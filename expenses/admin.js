@@ -784,6 +784,16 @@ function renderMileageReport(rows) {
     </tr>
   ` : '';
 
+  document.getElementById('reportMileageClaimsFoot').innerHTML = claims.length ? `
+    <tr style="font-weight:700">
+      <td colspan="5">Total</td>
+      <td class="amount-cell">${totalMiles(claims)}</td>
+      <td></td>
+      <td class="amount-cell">${money(summarize(claims).total)}</td>
+      <td></td>
+    </tr>
+  ` : '';
+
   document.getElementById('reportMileageBody').innerHTML = claims.map(r => `
     <tr>
       <td>${r.referenceNumber ? '#' + r.referenceNumber : '—'}</td>
@@ -917,6 +927,11 @@ document.getElementById('exportReportBtn').addEventListener('click', async () =>
   const mileageByUser = mileageByUserReport(rows).map(r => ({
     Name: r.name, Email: r.email, Journeys: r.count, Miles: r.miles, Total: r.total, Unpaid: r.unpaid, Paid: r.paid,
   }));
+  const mileageTotals = summarize(mileageRows(rows));
+  const allMiles = totalMiles(mileageRows(rows));
+  if (mileageByUser.length) {
+    mileageByUser.push({ Name: 'Total', Journeys: mileageTotals.count, Miles: allMiles, Total: mileageTotals.total, Unpaid: mileageTotals.unpaid, Paid: mileageTotals.paid });
+  }
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(mileageByUser), 'Mileage By Submitter');
 
   const mileage = mileageRows(rows).map(r => ({
@@ -931,6 +946,7 @@ document.getElementById('exportReportBtn').addEventListener('click', async () =>
     Amount: Number(r.amount),
     Status: r.paid ? 'Paid' : 'Unpaid',
   }));
+  if (mileage.length) mileage.push({ Ref: 'Total', Miles: allMiles, Amount: mileageTotals.total });
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(mileage), 'Mileage Claims');
 
   XLSX.writeFile(wb, `expenses-report-${new Date().toISOString().slice(0, 10)}.xlsx`);

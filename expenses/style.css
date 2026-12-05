@@ -435,6 +435,7 @@ body.menu-open::before { content:''; position:fixed; inset:0; z-index:40; }
   .card-header { padding: 5px 10px; }
   .card-header h2 { font-size: 12px; }
   .card-body { padding: 6px 10px; }
+  .expense-table tfoot { display: table-row-group; }
   .expense-table th { font-size: 9px; padding: 3px 8px; }
   .expense-table td { padding: 3px 8px !important; font-size: 10px; }
 }
