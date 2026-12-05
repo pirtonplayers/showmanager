@@ -745,8 +745,63 @@ function byUserReport(rows) {
     .sort((a, b) => b.total - a.total);
 }
 
+// Mileage claims only (isTravel — see travelDescription in app.js). The date is when the claim
+// was submitted; claims don't record a separate journey date.
+function mileageRows(rows) {
+  return rows.filter(e => e.isTravel);
+}
+
+function totalMiles(rows) {
+  return rows.reduce((sum, e) => sum + Number(e.miles || 0), 0);
+}
+
+function mileageByUserReport(rows) {
+  const claims = mileageRows(rows);
+  return byUserReport(claims).map(u => ({ ...u, miles: totalMiles(claims.filter(e => e.userEmail === u.email)) }))
+    .sort((a, b) => b.miles - a.miles);
+}
+
+function renderMileageReport(rows) {
+  const claims = mileageRows(rows);
+  const empty = cols => `<tr><td colspan="${cols}" class="empty-state">No mileage claims match these filters.</td></tr>`;
+  const summaryCells = r => `
+      <td class="amount-cell">${r.count}</td>
+      <td class="amount-cell">${r.miles}</td>
+      <td class="amount-cell">${money(r.total)}</td>
+      <td class="amount-cell${r.unpaid ? ' unpaid' : ''}">${money(r.unpaid)}</td>
+      <td class="amount-cell">${money(r.paid)}</td>`;
+
+  document.getElementById('reportMileageByUserBody').innerHTML = mileageByUserReport(rows).map(r => `
+    <tr>
+      <td>${escapeHtml(r.name)}</td>
+      <td>${escapeHtml(r.email)}</td>${summaryCells(r)}
+    </tr>
+  `).join('') || empty(7);
+
+  document.getElementById('reportMileageFoot').innerHTML = claims.length ? `
+    <tr style="font-weight:700">
+      <td colspan="2">Total</td>${summaryCells({ ...summarize(claims), miles: totalMiles(claims) })}
+    </tr>
+  ` : '';
+
+  document.getElementById('reportMileageBody').innerHTML = claims.map(r => `
+    <tr>
+      <td>${r.referenceNumber ? '#' + r.referenceNumber : '—'}</td>
+      <td>${r.createdAt?.toDate ? formatDate(r.createdAt.toDate()) : ''}</td>
+      <td>${escapeHtml(r.userName)}</td>
+      <td>${escapeHtml(r.showName || '—')}</td>
+      <td>${escapeHtml(r.reason || '')}</td>
+      <td class="amount-cell">${escapeHtml(r.miles)}</td>
+      <td class="amount-cell">${escapeHtml(r.pencePerMile)}p</td>
+      <td class="amount-cell${r.paid ? '' : ' unpaid'}">${money(r.amount)}</td>
+      <td><span class="badge ${r.paid ? 'badge-success' : 'badge-warning'}">${r.paid ? 'Paid' : 'Unpaid'}</span></td>
+    </tr>
+  `).join('') || empty(9);
+}
+
 function renderReports() {
   const rows = reportFilteredExpenses();
+  renderMileageReport(rows);
 
   document.getElementById('reportByShowBody').innerHTML = byShowReport(rows).map(r => `
     <tr>
@@ -858,6 +913,25 @@ document.getElementById('exportReportBtn').addEventListener('click', async () =>
     Submitted: r.createdAt?.toDate ? formatDate(r.createdAt.toDate()) : '',
   }));
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(detail), 'Detail');
+
+  const mileageByUser = mileageByUserReport(rows).map(r => ({
+    Name: r.name, Email: r.email, Journeys: r.count, Miles: r.miles, Total: r.total, Unpaid: r.unpaid, Paid: r.paid,
+  }));
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(mileageByUser), 'Mileage By Submitter');
+
+  const mileage = mileageRows(rows).map(r => ({
+    Ref: r.referenceNumber || '',
+    Date: r.createdAt?.toDate ? formatDate(r.createdAt.toDate()) : '',
+    Name: r.userName,
+    Email: r.userEmail,
+    Show: r.showName || '',
+    Reason: r.reason || '',
+    Miles: Number(r.miles),
+    'Pence Per Mile': Number(r.pencePerMile),
+    Amount: Number(r.amount),
+    Status: r.paid ? 'Paid' : 'Unpaid',
+  }));
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(mileage), 'Mileage Claims');
 
   XLSX.writeFile(wb, `expenses-report-${new Date().toISOString().slice(0, 10)}.xlsx`);
 });
